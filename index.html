@@ -338,6 +338,7 @@ var fbUrl = localStorage.getItem('fo-fb-url') || 'https://site-fo-cse-les-cerisi
 var fbApiKey = localStorage.getItem('fo-fb-apikey') || 'AIzaSyDPpKQpa9z2gYFZnKPNNhlsV3tBAGeiUwc';
 var fbToken = '';
 var fbTokenExp = 0;
+var cloudLoaded = false; // garde-fou : on n'enregistre jamais dans le cloud sans avoir d'abord chargé ses données
 var saveTimer, cloudTimer;
 
 // ——— DATA ———
@@ -630,6 +631,11 @@ async function cloudSave() {
     setCldDot('err');
     return;
   }
+  if (!cloudLoaded) {
+    showToast('\u26a0\ufe0f Donn\u00e9es en ligne non charg\u00e9es : modification NON enregistr\u00e9e. Rechargez la page.', '#D32F2F');
+    setCldDot('err');
+    return;
+  }
   setCldDot('sync');
   try {
     var r = await fetch(fbUrl + '/fo-cerisiers.json?auth=' + fbToken, {
@@ -651,11 +657,13 @@ async function cloudLoad() {
   if (!fbUrl) return false;
   setCldDot('sync');
   try {
-    var r = await fetch(fbUrl + '/fo-cerisiers.json');
+    var authQ = (fbToken && Date.now() < fbTokenExp) ? '?auth=' + fbToken : '';
+    var r = await fetch(fbUrl + '/fo-cerisiers.json' + authQ, {cache:'no-store'});
     if (!r.ok) { setCldDot('err'); return false; }
     var d = await r.json();
     if (d && typeof d === 'object' && d.news) {
       applyData(d);
+      cloudLoaded = true;
       saveLocalOnly();
       setCldDot('ok');
       return true;
@@ -903,7 +911,15 @@ async function chkAdmin() {
   btn.textContent = 'Connexion...'; btn.disabled = true;
   var res = await firebaseLogin(email, pwd);
   btn.textContent = 'Se connecter'; btn.disabled = false;
-  if (res.ok) { document.getElementById('modal-admin').style.display = 'none'; setEdit(true); }
+  if (res.ok) {
+    document.getElementById('modal-admin').style.display = 'none';
+    if (fbUrl && !cloudLoaded) {
+      var okLoad = await cloudLoad();
+      if (okLoad) { renderNav(); renderBanners(); }
+      else showToast('\u26a0\ufe0f Impossible de charger les donn\u00e9es en ligne : les modifications ne seront pas enregistr\u00e9es', '#D32F2F');
+    }
+    setEdit(true);
+  }
   else { err.style.display = 'block'; err.textContent = res.msg; }
 }
 
