@@ -1662,12 +1662,29 @@ function tDocuments() {
   return h;
 }
 
+// Date en clair ("28 janvier 2027") -> nombre comparable ; 0 si illisible
+function jourAg(t) {
+  var m = /(\d{1,2})\D*?\s*([a-z\u00e0-\u00ff]+)\s*(\d{4})/i.exec(String(t || ''));
+  if (!m) return 0;
+  var k = ['jan','fev','mar','avr','mai','juin','juil','aou','sep','oct','nov','dec'], n = m[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  for (var i = 0; i < 12; i++) if (n.indexOf(k[i]) === 0) return m[3] * 10000 + (i + 1) * 100 + +m[1];
+  return 0;
+}
 function tAgenda() {
   var colors = {CSE:'#1565C0', NAO:DR, 'AG FO':R, CSSCT:'#6A1B9A'};
-  var h = addB("agenda.push({id:nid(),type:'CSE',date:'Date',title:'Nouvel \u00e9v\u00e9nement',lieu:'Lieu'});renderTab()", "Ajouter un \u00e9v\u00e9nement");
-  for (var i = 0; i < agenda.length; i++) {
-    var ev = agenda[i];
+  var h = addB("agenda.push({id:nid(),type:'CSE',date:'Date',title:'Nouvel \u00e9v\u00e9nement',heure:'',lieu:'Lieu'});renderTab()", "Ajouter un \u00e9v\u00e9nement");
+  var ordre = agenda.map(function(e, k){ return k; }), dj = new Date(), auj = dj.getFullYear() * 10000 + (dj.getMonth() + 1) * 100 + dj.getDate(), passe = null;
+  if (!editMode) {
+    var av = ordre.filter(function(k){ var d = jourAg(agenda[k].date); return !d || d >= auj; }).sort(function(a, b){ return jourAg(agenda[a].date) - jourAg(agenda[b].date); });
+    var ap = ordre.filter(function(k){ var d = jourAg(agenda[k].date); return d && d < auj; }).sort(function(a, b){ return jourAg(agenda[b].date) - jourAg(agenda[a].date); });
+    ordre = av.concat(ap); passe = ap.length ? ap[0] : null;
+    h += '<h3 style="font-size:17px;font-weight:600;margin-bottom:12px">Prochaines dates</h3>';
+    if (!av.length) h += '<p style="font-size:14px;margin-bottom:16px">Aucune date \u00e0 venir pour le moment.</p>';
+  }
+  for (var z = 0; z < ordre.length; z++) {
+    var i = ordre[z], ev = agenda[i];
     var c = colors[ev.type] || R;
+    if (i === passe) h += '<h3 style="font-size:17px;font-weight:600;margin:24px 0 12px">Dates pass\u00e9es</h3>';
     h += '<div class="card"><div style="display:flex;gap:16px;align-items:center">';
     h += '<div style="background:' + c + ';color:#fff;border-radius:8px;padding:10px 12px;text-align:center;min-width:60px;flex-shrink:0">';
     if (editMode) {
@@ -1685,10 +1702,12 @@ function tAgenda() {
     h += '</div>';
     if (editMode) {
       h += '<input class="ef" value="' + esc(ev.title) + '" style="display:block;width:100%;font-size:15px;font-weight:500;margin-bottom:4px" oninput="agenda[' + i + '].title=this.value">';
-      h += '<input class="ef" value="' + esc(ev.lieu) + '" style="display:block;width:100%;font-size:12px" oninput="agenda[' + i + '].lieu=this.value">';
+      h += '<input class="ef" value="' + esc(ev.lieu) + '" style="display:block;width:100%;font-size:12px" placeholder="Lieu" oninput="agenda[' + i + '].lieu=this.value">';
+      h += '<input class="ef" value="' + esc(ev.heure || '') + '" style="display:block;width:100%;font-size:12px;margin-top:4px" placeholder="Horaire, ex. 13h \u00e0 16h" oninput="agenda[' + i + '].heure=this.value">';
     } else {
       h += '<div style="font-size:15px;font-weight:500">' + esc(ev.title) + '</div>';
-      h += '<div style="font-size:12px;color:#757575">&#128205; ' + esc(ev.lieu) + '</div>';
+      if (ev.heure) h += '<div style="font-size:14px;color:#424242">' + esc(ev.heure) + '</div>';
+      if (ev.lieu) h += '<div style="font-size:12px;color:#616161">&#128205; ' + esc(ev.lieu) + '</div>';
     }
     h += '</div><div style="display:flex;align-items:center;gap:3px">' + mvB('agenda',i,0) + mvB('agenda',i,1) + delB('agenda.splice(' + i + ',1);renderTab()') + '</div></div></div>';
   }
