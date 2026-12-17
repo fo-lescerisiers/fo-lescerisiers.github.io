@@ -1598,7 +1598,13 @@ function tSondages() {
       h += '</select>';
       h += delB('sondages.splice(' + i + ',1);saveToStorage();renderTab()');
       h += '</div>';
-      h += '<div style="font-size:12px;color:#757575;margin-top:6px">' + (s.reponses||0) + ' réponse(s) — ' + esc(s.date) + '</div></div>';
+      h += '<div style="font-size:12px;color:#757575;margin-top:6px">' + (s.reponses||0) + ' réponse(s) — ' + esc(s.date) + '</div>';
+      if ((s.reponsesList||[]).length > 0) {
+        h += '<button onclick="openDocs[\'sondage_' + s.id + '\']=true;openDocs[\'sondage_form_' + s.id + '\']=false;setEdit(false)" style="margin-top:10px;padding:8px 16px;background:#1976D2;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;font-family:inherit">📊 Voir les résultats</button>';
+      } else {
+        h += '<div style="font-size:12px;color:#757575;margin-top:6px">Aucune réponse détaillée enregistrée.</div>';
+      }
+      h += '</div>';
     }
     return h;
   }
