@@ -304,7 +304,7 @@ nav{overflow-x:auto;-webkit-overflow-scrolling:touch}
       <button id="adm-btn" onclick="chkAdmin()" class="btn btn-r" style="flex:1">Se connecter</button>
       <button onclick="closeAdmin()" style="padding:8px 16px;background:#f5f5f5;color:#757575;border:none;border-radius:6px;cursor:pointer;font-family:inherit">Annuler</button>
     </div>
-    <div id="adm-legacy-note" style="display:none;font-size:11px;color:#9E9E9E;margin-top:10px;text-align:center">Mode local : mot de passe fo2026</div>
+    <div id="adm-legacy-note" style="display:none;font-size:11px;color:#9E9E9E;margin-top:10px;text-align:center"></div>
   </div>
 </div>
 
@@ -331,7 +331,7 @@ var chatLoading = false;
 var apiKey = '';
 var chatMsgs = [{role:'assistant', content:'Bonjour ! Je suis l\u2019assistant FO CSE Les Cerisiers. Posez-moi vos questions sur vos droits, le CSE ou toute situation au travail.'}];
 var footerText = 'FO CSE Les Cerisiers \u2014 Groupe Evidensia \u00b7 V\u00e9t\u00e9rinaires & ASV';
-var footerEmail = 'cse.evidensia.fo.@gmail.com';
+var footerEmail = 'cse.evidensia.fo@gmail.com';
 var socialFacebook = 'https://share.google/SeST1eEDC5QSzY9f1';
 var socialInstagram = 'https://www.instagram.com/cse_les_cerisiers_fo/';
 var fbUrl = localStorage.getItem('fo-fb-url') || 'https://site-fo-cse-les-cerisiers-default-rtdb.europe-west1.firebasedatabase.app';
@@ -402,9 +402,9 @@ async function saveSondageReponse(sondageId, rep) {
   }
 }
 async function loadSondageReponses() {
-  if (!fbUrl) return;
+  if (!fbUrl || !fbToken || Date.now() > fbTokenExp) return;
   try {
-    var r = await fetch(fbUrl + '/reponses-sondages.json');
+    var r = await fetch(fbUrl + '/reponses-sondages.json?auth=' + fbToken);
     if (!r.ok) return;
     var data = await r.json();
     if (!data) return;
@@ -529,6 +529,12 @@ function mvB(arrName, i, dir) {
 function allData() {
   return {news:news, actions:actions, alerts:alerts, elus:elus, docs:docs, agenda:agenda, infos:infos, sondages:sondages, newsletters:newsletters, livredor:livredor, footerText:footerText, footerEmail:footerEmail, socialFacebook:socialFacebook, socialInstagram:socialInstagram, docCategories:docCategories, formspreeEndpoint:formspreeEndpoint};
 }
+// Contenu envoyé en ligne : sans le détail des réponses aux sondages (la page est publique)
+function donneesPubliques() {
+  var d = JSON.parse(JSON.stringify(allData()));
+  (d.sondages || []).forEach(function(s) { delete s.reponsesList; });
+  return d;
+}
 function applyData(d) {
   if (d.news && d.news.length) news = d.news;
   if (d.actions && d.actions.length) actions = d.actions;
@@ -641,7 +647,7 @@ async function cloudSave() {
     var r = await fetch(fbUrl + '/fo-cerisiers.json?auth=' + fbToken, {
       method: 'PUT',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify(allData())
+      body: JSON.stringify(donneesPubliques())
     });
     if (r.ok) {
       setCldDot('ok');
@@ -767,7 +773,7 @@ async function addUser() {
     var d = await r.json();
     if (d.localId) {
       msg.style.display = 'block'; msg.style.background = LG; msg.style.color = '#2E7D32';
-      msg.textContent = '\u2705 Compte cr\u00e9\u00e9 pour ' + email;
+      msg.textContent = '\u2705 Compte cr\u00e9\u00e9 pour ' + email + '. Pour l\u2019autoriser \u00e0 modifier le site : console Firebase \u2192 Realtime Database \u2192 Donn\u00e9es \u2192 editeurs, ajoutez ' + d.localId + ' avec la valeur true.';
       document.getElementById('nu-email').value = '';
       document.getElementById('nu-pwd').value = '';
     } else {
@@ -887,7 +893,7 @@ function toggleAdmin() {
     if (legacy) legacy.style.display = 'none';
   } else {
     if (emailZone) emailZone.style.display = 'none';
-    if (subtitle) subtitle.textContent = 'Entrez le mot de passe local';
+    if (subtitle) subtitle.textContent = 'Connexion Firebase non configur\u00e9e';
     if (legacy) legacy.style.display = 'block';
   }
   document.getElementById('modal-admin').style.display = 'flex';
@@ -903,8 +909,7 @@ async function chkAdmin() {
   var err = document.getElementById('adm-err');
   var btn = document.getElementById('adm-btn');
   if (!fbApiKey) {
-    if (pwd === 'fo2026') { document.getElementById('modal-admin').style.display = 'none'; setEdit(true); }
-    else { err.style.display = 'block'; err.textContent = 'Mot de passe incorrect'; }
+    err.style.display = 'block'; err.textContent = 'Connexion Firebase non configur\u00e9e.';
     return;
   }
   if (!email || !pwd) { err.style.display = 'block'; err.textContent = 'Entrez votre email et mot de passe'; return; }
@@ -918,6 +923,7 @@ async function chkAdmin() {
       if (okLoad) { renderNav(); renderBanners(); }
       else showToast('\u26a0\ufe0f Impossible de charger les donn\u00e9es en ligne : les modifications ne seront pas enregistr\u00e9es', '#D32F2F');
     }
+    await loadSondageReponses();
     setEdit(true);
   }
   else { err.style.display = 'block'; err.textContent = res.msg; }
